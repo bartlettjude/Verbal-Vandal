@@ -1,100 +1,253 @@
-import Image from "next/image";
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { AdultModeModal } from "@/components/AdultModeModal";
+import { GenerateButton } from "@/components/GenerateButton";
+import { InsultBot } from "@/components/InsultBot";
+import { InsultDisplay } from "@/components/InsultDisplay";
+import { ModeToggle } from "@/components/ModeToggle";
+import { SoundToggle } from "@/components/SoundToggle";
+import { InsultMode, getRandomInsult } from "@/utils/insults";
+import { cancelSpeech, speakInsult, VoicePreference } from "@/utils/voice";
+import { VoiceSelect } from "@/components/VoiceSelect";
+
+const DEFAULT_PROMPT = "Tap the button to unleash a savage roast.";
+const STORAGE_KEYS = {
+  mode: "insulter.adultMode",
+  acknowledgement: "insulter.adultModeAcknowledged",
+  mute: "insulter.muted",
+  voice: "insulter.voicePreference",
+} as const;
+
+function isBrowser() {
+  return typeof window !== "undefined";
+}
+
+function readBooleanSetting(key: string): boolean | null {
+  if (!isBrowser()) {
+    return null;
+  }
+
+  const value = window.localStorage.getItem(key);
+  if (value === null) {
+    return null;
+  }
+
+  return value === "true";
+}
+
+function writeBooleanSetting(key: string, value: boolean) {
+  if (!isBrowser()) {
+    return;
+  }
+
+  window.localStorage.setItem(key, String(value));
+}
+
+function readVoicePreference(): VoicePreference | null {
+  if (!isBrowser()) {
+    return null;
+  }
+
+  const value = window.localStorage.getItem(STORAGE_KEYS.voice);
+  return value === "male" || value === "female" ? value : null;
+}
+
+function writeVoicePreference(value: VoicePreference) {
+  if (!isBrowser()) {
+    return;
+  }
+
+  window.localStorage.setItem(STORAGE_KEYS.voice, value);
+}
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [insult, setInsult] = useState(DEFAULT_PROMPT);
+  const [isAdultMode, setIsAdultMode] = useState<boolean>(false);
+  const [adultAcknowledged, setAdultAcknowledged] = useState(false);
+  const [showAdultModal, setShowAdultModal] = useState(false);
+  const [isTalking, setIsTalking] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [voicePreference, setVoicePreference] = useState<VoicePreference>("female");
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  const modeLabel = useMemo(() => (isAdultMode ? "18+ Mode" : "Classic Snark"), [isAdultMode]);
+
+  const currentMode: InsultMode = isAdultMode ? "adult" : "clean";
+
+  useEffect(() => {
+    const storedMode = readBooleanSetting(STORAGE_KEYS.mode);
+    if (storedMode !== null) {
+      setIsAdultMode(storedMode);
+    }
+
+    const storedAck = readBooleanSetting(STORAGE_KEYS.acknowledgement);
+    if (storedAck !== null) {
+      setAdultAcknowledged(storedAck);
+    }
+
+    const storedMute = readBooleanSetting(STORAGE_KEYS.mute);
+    if (storedMute !== null) {
+      setMuted(storedMute);
+    }
+
+    const storedVoice = readVoicePreference();
+    if (storedVoice) {
+      setVoicePreference(storedVoice);
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelSpeech();
+    };
+  }, []);
+
+  const applyAdultMode = useCallback((value: boolean) => {
+    setIsAdultMode(value);
+    writeBooleanSetting(STORAGE_KEYS.mode, value);
+  }, []);
+
+  const applyAcknowledgement = useCallback((value: boolean) => {
+    setAdultAcknowledged(value);
+    writeBooleanSetting(STORAGE_KEYS.acknowledgement, value);
+  }, []);
+
+  const applyMute = useCallback((value: boolean) => {
+    setMuted(value);
+    writeBooleanSetting(STORAGE_KEYS.mute, value);
+  }, []);
+
+  const applyVoicePreference = useCallback((value: VoicePreference) => {
+    setVoicePreference(value);
+    writeVoicePreference(value);
+  }, []);
+
+  const triggerSpeech = useCallback(
+    (line: string, voiceOverride?: VoicePreference) => {
+      if (muted || line === DEFAULT_PROMPT) {
+        cancelSpeech();
+        setIsTalking(false);
+        return;
+      }
+
+      setIsTalking(true);
+      const preference = voiceOverride ?? voicePreference;
+      void speakInsult(line, {
+        callbacks: {
+          onStart: () => setIsTalking(true),
+          onEnd: () => setIsTalking(false),
+          onError: () => setIsTalking(false),
+        },
+        voicePreference: preference,
+      }).catch(() => setIsTalking(false));
+    },
+    [muted, voicePreference],
+  );
+
+  const handleGenerate = useCallback(() => {
+    const nextInsult = getRandomInsult(currentMode);
+    setInsult(nextInsult);
+    triggerSpeech(nextInsult);
+  }, [currentMode, triggerSpeech]);
+
+  const handleModeToggle = useCallback(
+    (next: boolean) => {
+      if (next && !adultAcknowledged) {
+        setShowAdultModal(true);
+        return;
+      }
+      applyAdultMode(next);
+    },
+    [adultAcknowledged, applyAdultMode],
+  );
+
+  const handleMuteToggle = useCallback(
+    (nextMuted: boolean) => {
+      applyMute(nextMuted);
+      if (nextMuted) {
+        cancelSpeech();
+        setIsTalking(false);
+      } else if (insult && insult !== DEFAULT_PROMPT) {
+        triggerSpeech(insult);
+      }
+    },
+    [applyMute, insult, triggerSpeech],
+  );
+
+  const handleVoiceChange = useCallback(
+    (next: VoicePreference) => {
+      applyVoicePreference(next);
+      if (insult && insult !== DEFAULT_PROMPT && !muted) {
+        triggerSpeech(insult, next);
+      }
+    },
+    [applyVoicePreference, insult, muted, triggerSpeech],
+  );
+
+  const confirmAdultMode = useCallback(() => {
+    applyAcknowledgement(true);
+    applyAdultMode(true);
+    setShowAdultModal(false);
+  }, [applyAcknowledgement, applyAdultMode]);
+
+  const cancelAdultMode = useCallback(() => {
+    setShowAdultModal(false);
+  }, []);
+
+  const containerClass = "relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-10 text-white sm:px-10";
+
+  return (
+    <div className={containerClass}>
+      <AdultModeModal open={showAdultModal} onConfirm={confirmAdultMode} onCancel={cancelAdultMode} />
+
+      <div className="pointer-events-none absolute inset-0 -z-10">
+        <div className="absolute -left-20 top-20 h-72 w-72 rounded-full bg-fuchsia-500/30 blur-[120px]" />
+        <div className="absolute -right-16 bottom-24 h-64 w-64 rounded-full bg-violet-500/30 blur-[120px]" />
+        <div className="absolute left-1/2 top-0 h-40 w-40 -translate-x-1/2 rounded-full bg-rose-500/25 blur-[90px]" />
+        {isAdultMode ? (
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,_rgba(248,113,113,0.22),_transparent_65%)]" />
+        ) : null}
+      </div>
+
+      <header className="flex w-full max-w-5xl flex-col items-center gap-4 text-center">
+        <span className="rounded-full border border-white/20 bg-white/10 px-4 py-1 text-xs uppercase tracking-[0.3em] text-white/70">
+          Insult Automaton 3000
+        </span>
+        <h1 className="text-4xl font-extrabold uppercase tracking-[0.28em] text-white sm:text-5xl">
+          Verbal Vandal
+        </h1>
+        <p className="max-w-2xl text-sm text-white/70 sm:text-base">
+          Tap the big red button to let our disgruntled AI conjure a savage roast. Flip on 18+ mode when you&apos;re
+          ready for the truly unhinged verbal beatdown.
+        </p>
+      </header>
+
+      <main className="mt-12 grid w-full max-w-6xl flex-1 grid-cols-1 gap-12 lg:grid-cols-[1.05fr_0.95fr]">
+        <div className="flex flex-col items-center justify-between gap-10">
+          <InsultDisplay text={insult} modeLabel={modeLabel} />
+          <div className="flex flex-col items-center gap-6">
+            <GenerateButton onClick={handleGenerate}>Generate Insult</GenerateButton>
+            <div className="insult-controls">
+              <ModeToggle enabled={isAdultMode} onToggle={handleModeToggle} />
+              <SoundToggle muted={muted} onToggle={handleMuteToggle} />
+            </div>
+            <VoiceSelect value={voicePreference} onChange={handleVoiceChange} />
+          </div>
+        </div>
+
+        <div className="flex flex-col items-center justify-end gap-6">
+          <InsultBot isTalking={isTalking} isAdultMode={isAdultMode} />
+          <div className="rounded-3xl border border-white/10 bg-white/10 px-6 py-4 text-center text-xs uppercase tracking-[0.25em] text-white/70 backdrop-blur">
+            {isTalking ? "Delivering devastation..." : "Awaiting your command."}
+          </div>
         </div>
       </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
+
+      <footer className="mt-16 flex w-full max-w-5xl flex-col items-center gap-4 text-center text-xs uppercase tracking-[0.25em] text-white/60">
+        <p>
+          Built for laughs. Please roast responsibly.
+        </p>
       </footer>
     </div>
   );

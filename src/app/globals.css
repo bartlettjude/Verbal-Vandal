@@ -2,20 +2,339 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Base color palette */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #07030d;
+  --background-alt: #120921;
+  --foreground: #fdfbff;
+  --accent: #f43f5e;
+  --accent-strong: #ef4444;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Global layout */
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(244, 63, 94, 0.35), transparent 40%),
+    radial-gradient(circle at bottom right, rgba(99, 102, 241, 0.3), transparent 45%),
+    radial-gradient(circle at 20% 65%, rgba(236, 72, 153, 0.35), transparent 55%),
+    linear-gradient(135deg, var(--background), var(--background-alt));
+  background-attachment: fixed;
+  position: relative;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cg filter='url(%23n)' opacity='0.08'%3E%3Crect width='512' height='512' fill='%23000000'/%3E%3C/g%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
+  z-index: 0;
+}
+
+main, #__next, body > div {
+  position: relative;
+  z-index: 1;
+}
+
+/* Custom components */
+@layer components {
+  .insult-bubble {
+    backdrop-filter: blur(18px);
+  }
+
+  .insult-text {
+    display: inline-block;
+    animation:
+      insult-fade-up 0.45s ease-out,
+      insult-pop 0.6s ease-out;
+    text-shadow: 0 8px 32px rgba(15, 23, 42, 0.55);
+  }
+
+  .insult-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .insult-bot {
+    position: relative;
+    width: min(320px, 60vw);
+    aspect-ratio: 1 / 1.1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 18px 45px rgba(15, 23, 42, 0.65));
+    animation: bot-float 6s ease-in-out infinite;
+    transition: filter 0.4s ease;
+  }
+
+  .insult-bot--adult {
+    filter: drop-shadow(0 22px 55px rgba(248, 113, 113, 0.45));
+  }
+
+  .insult-bot__shadow {
+    position: absolute;
+    bottom: -6%;
+    width: 65%;
+    height: 18%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.45), transparent 70%);
+    transform: translateZ(0);
+    filter: blur(6px);
+    opacity: 0.65;
+  }
+
+  .insult-bot__body {
+    position: relative;
+    width: 88%;
+    height: 88%;
+    border-radius: 45% 45% 35% 35% / 55% 55% 30% 30%;
+    background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(7, 11, 23, 0.92));
+    border: 3px solid rgba(148, 163, 184, 0.4);
+    box-shadow:
+      inset 0 35px 65px rgba(15, 23, 42, 0.65),
+      inset 0 -25px 45px rgba(79, 70, 229, 0.5),
+      0 25px 40px rgba(2, 6, 23, 0.55);
+    overflow: hidden;
+  }
+
+  .insult-bot__hood {
+    position: absolute;
+    inset: -12% -18% 52% -18%;
+    background: linear-gradient(160deg, rgba(15, 23, 42, 0.95), rgba(148, 163, 184, 0.3));
+    border-radius: 50% 50% 43% 43% / 70% 70% 35% 35%;
+    filter: drop-shadow(0 15px 30px rgba(2, 6, 23, 0.6));
+  }
+
+  .insult-bot__face {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    width: 58%;
+    height: 42%;
+    transform: translateX(-50%);
+    background: radial-gradient(circle at top, rgba(248, 250, 252, 0.95), rgba(203, 213, 225, 0.75));
+    border-radius: 45% 45% 40% 40%;
+    border: 3px solid rgba(15, 23, 42, 0.4);
+    box-shadow:
+      inset 0 12px 24px rgba(148, 163, 184, 0.35),
+      0 25px 40px rgba(15, 23, 42, 0.45);
+    overflow: hidden;
+  }
+
+  .insult-bot__eye {
+    position: absolute;
+    top: 32%;
+    width: 20%;
+    height: 26%;
+    background: radial-gradient(circle at 30% 30%, #fff, #111827 70%);
+    border-radius: 50%;
+    box-shadow: inset -4px -6px 12px rgba(15, 23, 42, 0.9);
+    animation: eye-blink 5.6s infinite;
+  }
+
+  .insult-bot__eye::after {
+    content: "";
+    position: absolute;
+    inset: 28% 20% auto;
+    height: 18%;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+  }
+
+  .insult-bot__eye--left {
+    left: 18%;
+  }
+
+  .insult-bot__eye--right {
+    right: 18%;
+  }
+
+  .insult-bot__brow {
+    position: absolute;
+    top: 18%;
+    width: 40%;
+    height: 18%;
+    background: linear-gradient(120deg, rgba(15, 23, 42, 0.9), rgba(2, 6, 23, 0.7));
+    border-radius: 50%;
+  }
+
+  .insult-bot__brow--left {
+    left: 5%;
+    transform: rotate(-14deg) translateY(-40%);
+  }
+
+  .insult-bot__brow--right {
+    right: 5%;
+    transform: rotate(14deg) translateY(-40%);
+  }
+
+  .insult-bot__mouth {
+    position: absolute;
+    bottom: 18%;
+    left: 50%;
+    width: 52%;
+    height: 18%;
+    transform: translateX(-50%);
+    border-radius: 12px 12px 40px 40px;
+    background: linear-gradient(180deg, #7f1d1d, #450a0a);
+    border: 3px solid rgba(15, 23, 42, 0.65);
+    box-shadow: inset 0 -6px 12px rgba(185, 28, 28, 0.7);
+    animation: mouth-idle 1.8s ease-in-out infinite;
+  }
+
+  .insult-bot__teeth {
+    position: absolute;
+    bottom: 30%;
+    left: 50%;
+    width: 48%;
+    height: 8%;
+    transform: translateX(-50%);
+    background: linear-gradient(90deg, rgba(241, 245, 249, 0.95) 20%, rgba(226, 232, 240, 0.6), rgba(241, 245, 249, 0.95) 80%);
+    border-radius: 0 0 50% 50%;
+  }
+
+  .insult-bot__jacket {
+    position: absolute;
+    inset: 52% 12% 0 12%;
+    background: linear-gradient(150deg, rgba(88, 28, 135, 0.75), rgba(2, 6, 23, 0.9));
+    border-radius: 40px 40px 30px 30px;
+    border: 2px solid rgba(148, 163, 184, 0.4);
+    box-shadow: inset 0 25px 35px rgba(236, 72, 153, 0.25);
+  }
+
+  .insult-bot__lapel {
+    position: absolute;
+    top: 12%;
+    width: 38%;
+    height: 55%;
+    background: linear-gradient(140deg, rgba(236, 72, 153, 0.65), rgba(79, 70, 229, 0.5));
+    clip-path: polygon(0 0, 100% 35%, 100% 100%, 0 70%);
+  }
+
+  .insult-bot__lapel--left {
+    left: 5%;
+    transform: skewY(4deg);
+  }
+
+  .insult-bot__lapel--right {
+    right: 5%;
+    transform: scaleX(-1) skewY(4deg);
+  }
+
+  .insult-bot__badges {
+    position: absolute;
+    bottom: 22%;
+    right: 14%;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .insult-bot__badge {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.85), rgba(59, 7, 100, 0.9));
+    box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+  }
+
+  .insult-bot__badge--two {
+    background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.85), rgba(220, 38, 38, 0.9));
+    box-shadow: 0 0 14px rgba(248, 113, 113, 0.55);
+  }
+
+  .insult-bot--talking .insult-bot__mouth {
+    animation: mouth-talk 0.35s ease-in-out infinite;
+  }
+
+  .insult-bot--talking .insult-bot__eye {
+    animation: eye-blink-talking 0.6s infinite alternate;
   }
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes insult-fade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes insult-pop {
+  0% {
+    letter-spacing: 0.02em;
+  }
+  60% {
+    letter-spacing: 0.08em;
+  }
+  100% {
+    letter-spacing: 0.04em;
+  }
+}
+
+@keyframes bot-float {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(10px);
+  }
+}
+
+@keyframes eye-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.05);
+  }
+  98% {
+    transform: scaleY(1.2);
+  }
+}
+
+@keyframes eye-blink-talking {
+  from {
+    transform: scaleY(1);
+  }
+  to {
+    transform: scaleY(0.88);
+  }
+}
+
+@keyframes mouth-idle {
+  0%,
+  100% {
+    transform: translateX(-50%) scaleY(0.9);
+  }
+  50% {
+    transform: translateX(-50%) scaleY(1);
+  }
+}
+
+@keyframes mouth-talk {
+  0%,
+  100% {
+    transform: translateX(-50%) scaleY(0.5);
+  }
+  40% {
+    transform: translateX(-50%) scaleY(1.1);
+  }
+  70% {
+    transform: translateX(-50%) scaleY(0.6);
+  }
 }
