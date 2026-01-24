@@ -1,116 +1,128 @@
 export type SpeechCallbacks = {
   onStart?: () => void;
   onEnd?: () => void;
-  onError?: (event: SpeechSynthesisErrorEvent) => void;
+  onError?: (error: Error) => void;
 };
 
-export type VoicePreference = "male" | "female";
+// ElevenLabs voice IDs - these are some popular pre-made voices
+export type ElevenLabsVoice = {
+  id: string;
+  name: string;
+  description: string;
+  gender: "male" | "female";
+};
+
+export const ELEVENLABS_VOICES: ElevenLabsVoice[] = [
+  {
+    id: "21m00Tcm4TlvDq8ikWAM",
+    name: "Rachel",
+    description: "Calm & composed",
+    gender: "female",
+  },
+  {
+    id: "EXAVITQu4vr4xnSDxMaL",
+    name: "Bella",
+    description: "Soft & gentle",
+    gender: "female",
+  },
+  {
+    id: "MF3mGyEYCl7XYWbV9V6O",
+    name: "Elli",
+    description: "Emotional & expressive",
+    gender: "female",
+  },
+  {
+    id: "pNInz6obpgDQGcFmaJgB",
+    name: "Adam",
+    description: "Deep & confident",
+    gender: "male",
+  },
+  {
+    id: "VR6AewLTigWG4xSOukaG",
+    name: "Arnold",
+    description: "Crisp & bold",
+    gender: "male",
+  },
+  {
+    id: "ErXwobaYiN019PkySvjV",
+    name: "Antoni",
+    description: "Well-rounded & smooth",
+    gender: "male",
+  },
+];
+
+export type VoicePreference = string; // Now stores the ElevenLabs voice ID
 
 type SpeakOptions = {
   callbacks?: SpeechCallbacks;
-  volume?: number;
-  voicePreference?: VoicePreference;
+  voiceId?: string;
 };
 
-let cachedVoices: SpeechSynthesisVoice[] | null = null;
-
-function loadVoices(): Promise<SpeechSynthesisVoice[]> {
-  if (typeof window === "undefined") {
-    return Promise.resolve([]);
-  }
-
-  if (cachedVoices && cachedVoices.length > 0) {
-    return Promise.resolve(cachedVoices);
-  }
-
-  const synth = window.speechSynthesis;
-
-  return new Promise((resolve) => {
-    const voices = synth.getVoices();
-    if (voices.length > 0) {
-      cachedVoices = voices;
-      resolve(voices);
-      return;
-    }
-
-    const handleVoicesChanged = () => {
-      const loaded = synth.getVoices();
-      cachedVoices = loaded;
-      resolve(loaded);
-      synth.removeEventListener("voiceschanged", handleVoicesChanged);
-    };
-
-    synth.addEventListener("voiceschanged", handleVoicesChanged);
-  });
-}
-
-const maleKeywords = ["male", "daniel", "rishi", "brian", "matt", "john", "george", "alex", "henry", "ben"];
-const femaleKeywords = ["female", "zira", "karen", "samantha", "joanna", "amy", "olivia", "luna", "ava", "emma", "sara"];
-
-function normalize(value: string | undefined): string {
-  return (value ?? "").toLowerCase();
-}
-
-function matchesPreference(voice: SpeechSynthesisVoice, preference: VoicePreference) {
-  const keywords = preference === "male" ? maleKeywords : femaleKeywords;
-  const name = normalize(voice.name);
-  const uri = normalize(voice.voiceURI);
-
-  return keywords.some((keyword) => name.includes(keyword) || uri.includes(keyword));
-}
-
-function selectVoice(voices: SpeechSynthesisVoice[], preference: VoicePreference): SpeechSynthesisVoice | null {
-  if (voices.length === 0) {
-    return null;
-  }
-
-  const preferredVoice = voices.find((voice) => matchesPreference(voice, preference));
-  if (preferredVoice) {
-    return preferredVoice;
-  }
-
-  const englishFallback = voices.find((voice) => normalize(voice.lang).startsWith("en"));
-  if (englishFallback) {
-    return englishFallback;
-  }
-
-  return voices[0];
-}
+let currentAudio: HTMLAudioElement | null = null;
 
 export async function speakInsult(text: string, options: SpeakOptions = {}) {
   if (typeof window === "undefined") {
     return;
   }
 
-  const { callbacks = {}, volume = 1, voicePreference = "female" } = options;
+  const { callbacks = {}, voiceId = ELEVENLABS_VOICES[0].id } = options;
 
-  const synth = window.speechSynthesis;
-  synth.cancel();
+  // Cancel any currently playing audio
+  cancelSpeech();
 
-  const voices = await loadVoices();
-  const voice = selectVoice(voices, voicePreference);
+  try {
+    const response = await fetch("/api/tts", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        text,
+        voiceId,
+      }),
+    });
 
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.pitch = voicePreference === "male" ? 0.6 : 0.8;
-  utterance.rate = 0.95;
-  utterance.volume = Math.max(0, Math.min(volume, 1));
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || "Failed to generate speech");
+    }
 
-  if (voice) {
-    utterance.voice = voice;
+    const audioBlob = await response.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+
+    const audio = new Audio(audioUrl);
+    currentAudio = audio;
+
+    audio.onplay = () => {
+      callbacks.onStart?.();
+    };
+
+    audio.onended = () => {
+      URL.revokeObjectURL(audioUrl);
+      currentAudio = null;
+      callbacks.onEnd?.();
+    };
+
+    audio.onerror = () => {
+      URL.revokeObjectURL(audioUrl);
+      currentAudio = null;
+      callbacks.onError?.(new Error("Audio playback failed"));
+    };
+
+    await audio.play();
+  } catch (error) {
+    callbacks.onError?.(error instanceof Error ? error : new Error("Unknown error"));
   }
-
-  utterance.onstart = () => callbacks.onStart?.();
-  utterance.onend = () => callbacks.onEnd?.();
-  utterance.onerror = (event) => callbacks.onError?.(event as SpeechSynthesisErrorEvent);
-
-  synth.speak(utterance);
 }
 
 export function cancelSpeech() {
-  if (typeof window === "undefined") {
-    return;
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio.currentTime = 0;
+    currentAudio = null;
   }
-
-  window.speechSynthesis.cancel();
 }
 
+export function getDefaultVoiceId(): string {
+  return ELEVENLABS_VOICES[0].id;
+}

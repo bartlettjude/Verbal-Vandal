@@ -9,7 +9,7 @@ import { InsultDisplay } from "@/components/InsultDisplay";
 import { ModeToggle } from "@/components/ModeToggle";
 import { SoundToggle } from "@/components/SoundToggle";
 import { InsultMode, getRandomInsult } from "@/utils/insults";
-import { cancelSpeech, speakInsult, VoicePreference } from "@/utils/voice";
+import { cancelSpeech, speakInsult, VoicePreference, getDefaultVoiceId } from "@/utils/voice";
 import { VoiceSelect } from "@/components/VoiceSelect";
 
 const DEFAULT_PROMPT = "Tap the button to unleash a savage roast.";
@@ -17,7 +17,7 @@ const STORAGE_KEYS = {
   mode: "insulter.adultMode",
   acknowledgement: "insulter.adultModeAcknowledged",
   mute: "insulter.muted",
-  voice: "insulter.voicePreference",
+  voice: "insulter.voiceId",
 } as const;
 
 function isBrowser() {
@@ -45,16 +45,15 @@ function writeBooleanSetting(key: string, value: boolean) {
   window.localStorage.setItem(key, String(value));
 }
 
-function readVoicePreference(): VoicePreference | null {
+function readVoiceId(): VoicePreference | null {
   if (!isBrowser()) {
     return null;
   }
 
-  const value = window.localStorage.getItem(STORAGE_KEYS.voice);
-  return value === "male" || value === "female" ? value : null;
+  return window.localStorage.getItem(STORAGE_KEYS.voice);
 }
 
-function writeVoicePreference(value: VoicePreference) {
+function writeVoiceId(value: VoicePreference) {
   if (!isBrowser()) {
     return;
   }
@@ -69,7 +68,7 @@ export default function Home() {
   const [showAdultModal, setShowAdultModal] = useState(false);
   const [isTalking, setIsTalking] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [voicePreference, setVoicePreference] = useState<VoicePreference>("female");
+  const [voiceId, setVoiceId] = useState<VoicePreference>(getDefaultVoiceId());
 
   const modeLabel = useMemo(() => (isAdultMode ? "18+ Mode" : "Classic Snark"), [isAdultMode]);
 
@@ -91,9 +90,9 @@ export default function Home() {
       setMuted(storedMute);
     }
 
-    const storedVoice = readVoicePreference();
+    const storedVoice = readVoiceId();
     if (storedVoice) {
-      setVoicePreference(storedVoice);
+      setVoiceId(storedVoice);
     }
   }, []);
 
@@ -118,9 +117,9 @@ export default function Home() {
     writeBooleanSetting(STORAGE_KEYS.mute, value);
   }, []);
 
-  const applyVoicePreference = useCallback((value: VoicePreference) => {
-    setVoicePreference(value);
-    writeVoicePreference(value);
+  const applyVoiceId = useCallback((value: VoicePreference) => {
+    setVoiceId(value);
+    writeVoiceId(value);
   }, []);
 
   const triggerSpeech = useCallback(
@@ -132,17 +131,17 @@ export default function Home() {
       }
 
       setIsTalking(true);
-      const preference = voiceOverride ?? voicePreference;
+      const selectedVoice = voiceOverride ?? voiceId;
       void speakInsult(line, {
         callbacks: {
           onStart: () => setIsTalking(true),
           onEnd: () => setIsTalking(false),
           onError: () => setIsTalking(false),
         },
-        voicePreference: preference,
+        voiceId: selectedVoice,
       }).catch(() => setIsTalking(false));
     },
-    [muted, voicePreference],
+    [muted, voiceId],
   );
 
   const handleGenerate = useCallback(() => {
@@ -177,12 +176,12 @@ export default function Home() {
 
   const handleVoiceChange = useCallback(
     (next: VoicePreference) => {
-      applyVoicePreference(next);
+      applyVoiceId(next);
       if (insult && insult !== DEFAULT_PROMPT && !muted) {
         triggerSpeech(insult, next);
       }
     },
-    [applyVoicePreference, insult, muted, triggerSpeech],
+    [applyVoiceId, insult, muted, triggerSpeech],
   );
 
   const confirmAdultMode = useCallback(() => {
@@ -232,7 +231,7 @@ export default function Home() {
               <ModeToggle enabled={isAdultMode} onToggle={handleModeToggle} />
               <SoundToggle muted={muted} onToggle={handleMuteToggle} />
             </div>
-            <VoiceSelect value={voicePreference} onChange={handleVoiceChange} />
+            <VoiceSelect value={voiceId} onChange={handleVoiceChange} />
           </div>
         </div>
 

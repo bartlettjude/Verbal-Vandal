@@ -1,50 +1,49 @@
 "use client";
 
 import { classNames } from "@/utils/classNames";
-import { VoicePreference } from "@/utils/voice";
+import { ELEVENLABS_VOICES, VoicePreference } from "@/utils/voice";
 
 type VoiceSelectProps = {
   value: VoicePreference;
   onChange: (value: VoicePreference) => void;
 };
 
-const options: Array<{ value: VoicePreference; label: string; description: string }> = [
-  {
-    value: "female",
-    label: "Female Voice",
-    description: "Sharper, sarcastic bite",
-  },
-  {
-    value: "male",
-    label: "Male Voice",
-    description: "Gravelly comeback",
-  },
-];
-
 export function VoiceSelect({ value, onChange }: VoiceSelectProps) {
   return (
     <fieldset className="flex w-full flex-col gap-3 text-white">
-      <legend className="text-xs uppercase tracking-[0.25em] text-white/60">Voice</legend>
-      <div className="flex flex-wrap gap-3">
-        {options.map((option) => {
-          const active = option.value === value;
+      <legend className="text-xs uppercase tracking-[0.25em] text-white/60">
+        Voice <span className="text-pink-400/80">powered by ElevenLabs</span>
+      </legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {ELEVENLABS_VOICES.map((voice) => {
+          const active = voice.id === value;
           const cardClass = classNames(
-            "flex min-w-[11rem] flex-1 flex-col gap-1 rounded-2xl border px-4 py-3 text-left transition",
-            "backdrop-blur-sm",
-            active ? "border-pink-400/70 bg-pink-500/15" : "border-white/15 bg-white/5 hover:border-white/30",
+            "flex flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition",
+            "backdrop-blur-sm cursor-pointer",
+            active
+              ? "border-pink-400/70 bg-pink-500/15"
+              : "border-white/15 bg-white/5 hover:border-white/30",
           );
 
           return (
             <button
-              key={option.value}
+              key={voice.id}
               type="button"
-              onClick={() => onChange(option.value)}
+              onClick={() => onChange(voice.id)}
               className={cardClass}
               aria-pressed={active}
             >
-              <span className="text-sm font-semibold uppercase tracking-[0.2em]">{option.label}</span>
-              <span className="text-[0.7rem] uppercase tracking-[0.2em] text-white/60">
-                {option.description}
+              <span className="flex items-center gap-1.5">
+                <span
+                  className={classNames(
+                    "h-1.5 w-1.5 rounded-full",
+                    voice.gender === "female" ? "bg-pink-400" : "bg-blue-400",
+                  )}
+                />
+                <span className="text-sm font-semibold">{voice.name}</span>
+              </span>
+              <span className="text-[0.65rem] uppercase tracking-[0.15em] text-white/50">
+                {voice.description}
               </span>
             </button>
           );
@@ -53,4 +52,3 @@ export function VoiceSelect({ value, onChange }: VoiceSelectProps) {
     </fieldset>
   );
 }
-
